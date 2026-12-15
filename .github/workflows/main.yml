@@ -5,12 +5,13 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    # Only run for PRs from the same repository (not forks) or from specific actor
-    if: github.actor == 'guglio' || github.event.pull_request.head.repo.full_name == github.repository
+
+permissions:
+  contents: read
 
 jobs:
-  test-and-deploy:
-    name: Test and Deploy
+  test:
+    name: Lint, test and build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
@@ -20,7 +21,7 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version: 24
-          package-manager-cache: false
+          cache: npm
 
       - name: Install Dependencies
         run: npm ci
@@ -31,12 +32,37 @@ jobs:
       - name: Run Tests
         run: npm test
 
-      - name: Build
+      - name: Build (type-checks app and tests)
         run: npm run build
 
+      - name: Upload build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+          retention-days: 7
+
+  deploy:
+    name: Deploy
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - name: Download build
+        uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+
       - name: Upload to FTP
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        uses: sebastianpopp/ftp-action@releases/v2
+        # Pinned to a commit (releases/v2) because this third-party action
+        # receives the FTP credentials.
+        uses: sebastianpopp/ftp-action@ca3f8d253d20ddd6aa658f8cb27fc847fd610882
         with:
           host: ${{ secrets.FTP_SERVER }}
           user: ${{ secrets.FTP_USERNAME }}

@@ -57,32 +57,49 @@
   40%, 80% { transform: translateX(6px); }
 }
 
-/* Optional: subtle animation when letter appears */
-.letter {
-  opacity: 0;
-  transform: translateY(-10px);
-  animation: popIn 0.3s ease forwards;
+/* Pop when a letter is typed into a tile */
+.letter.empty:not(:empty) {
+  border-color: var(--text-h);
+  animation: pop 0.1s ease;
 }
 
-.letter:nth-child(1) {
-  animation-delay: 0.05s;
-}
-.letter:nth-child(2) {
-  animation-delay: 0.1s;
-}
-.letter:nth-child(3) {
-  animation-delay: 0.15s;
-}
-.letter:nth-child(4) {
-  animation-delay: 0.2s;
-}
-.letter:nth-child(5) {
-  animation-delay: 0.25s;
+@keyframes pop {
+  50% {
+    transform: scale(1.1);
+  }
 }
 
-@keyframes popIn {
-  to {
-    opacity: 1;
-    transform: translateY(0);
+/* Flip in scored tiles one after another */
+.letter:is(.green, .yellow, .grey) {
+  animation: reveal 0.4s ease backwards;
+}
+.letter:nth-child(2) { animation-delay: 0.1s; }
+.letter:nth-child(3) { animation-delay: 0.2s; }
+.letter:nth-child(4) { animation-delay: 0.3s; }
+.letter:nth-child(5) { animation-delay: 0.4s; }
+
+@keyframes reveal {
+  from {
+    transform: rotateX(90deg);
+  }
+}
+
+/* Colour-blind friendly palette */
+.high-contrast .letter.green,
+.high-contrast .key.green {
+  background-color: #f5793a;
+  border-color: #f5793a;
+}
+
+.high-contrast .letter.yellow,
+.high-contrast .key.yellow {
+  background-color: #85c0f9;
+  border-color: #85c0f9;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .letter,
+  .guess.invalid {
+    animation: none !important;
   }
 }
