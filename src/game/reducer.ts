@@ -82,3 +82,16 @@ export const gameReducer = (state: GameState, action: GameAction): GameState => 
       return { ...state, notice: null };
   }
 };
+
+/**
+ * Rebuilds a game from previously submitted words (e.g. a saved daily game)
+ * by replaying them, so restored guesses are validated and scored exactly
+ * like typed ones. Invalid words and words after the game ended are ignored.
+ */
+export const restoreGame = (solution: string, words: readonly string[]): GameState => {
+  const state = words.reduce(
+    (game, word) => gameReducer({ ...game, draft: word.toUpperCase() }, { type: 'SUBMIT' }),
+    createGame(solution),
+  );
+  return { ...state, draft: '', notice: null };
+};

@@ -15,6 +15,34 @@
   margin-bottom: 0.25rem;
 }
 
+.mode-switch {
+  display: inline-flex;
+  margin: 0.25rem 0 0.5rem;
+  border: 1px solid #787c7e;
+  border-radius: 0.25rem;
+  overflow: hidden;
+}
+
+.mode-switch button {
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 0.35rem 0.9rem;
+  border: none;
+  background: transparent;
+  color: var(--text-h);
+  cursor: pointer;
+}
+
+.mode-switch button[aria-pressed='true'] {
+  background: #6aaa64;
+  color: #fff;
+}
+
+.high-contrast .mode-switch button[aria-pressed='true'] {
+  background: #f5793a;
+}
+
 .setting {
   display: inline-flex;
   align-items: center;

@@ -6,7 +6,11 @@ A simple Wordle clone built with **React**, **TypeScript**, and **Vite**.
 
 ## Features
 
-- Random solution from a curated list of common words; guesses are checked
+- **Daily word:** everyone gets the same puzzle each day (it changes at local
+  midnight). Progress is saved in the browser, so a reload neither loses nor
+  replays the game, and the result shows a countdown to the next word.
+- **Practice mode:** unlimited games with random words.
+- Answers come from a curated list of common words; guesses are checked
   against a ~12.6k-word dictionary ("Not in word list").
 - Green/yellow/grey feedback with correct handling of duplicate letters.
 - Physical keyboard and an on-screen keyboard that colours used letters,
@@ -40,8 +44,11 @@ npm run dev
 The app will be available at `http://localhost:5173`.
 
 To test with a known answer, add `?word=` to the URL, e.g.
-`http://localhost:5173/?word=crane`. This only works in development; production
-builds always pick a random word.
+`http://localhost:5173/?word=crane`: the app opens a practice game with that
+word. This only works in development.
+
+To replay today's daily puzzle, clear the `wordle.daily` key from local
+storage (DevTools → Application → Local Storage).
 
 ### Scripts
 
@@ -81,6 +88,12 @@ src/
 4. The UI renders six rows derived from the submitted guesses and the draft,
    and colours the keyboard with the best status seen for each letter.
 5. When the game ends, a dialog shows the result and the share text.
+6. Daily puzzles (`src/game/daily.ts`) are numbered by local calendar day
+   (#1 = 15 Dec 2026). The answer list is shuffled once with a fixed seed and
+   puzzle *n* uses the *n*-th word, so everyone gets the same word. Editing
+   `src/data/answers.ts` reorders the schedule, so prefer appending words and
+   update the pinned words in `daily.test.ts` if the order changes on purpose.
+   The day's guesses are saved under `wordle.daily` and replayed on load.
 
 ## CI/CD
 

@@ -8,7 +8,7 @@ import {
   getLetterStatuses,
   getShareString,
 } from '../game/logic';
-import { createGame, gameReducer } from '../game/reducer';
+import { gameReducer, restoreGame } from '../game/reducer';
 import type { BoardRow } from '../game/types';
 
 const NOTICE_DURATION_MS = 1500;
@@ -18,15 +18,23 @@ export const pickSolution = (exclude?: string) => {
   return candidates[Math.floor(Math.random() * candidates.length)];
 };
 
+interface UseWordleGameOptions {
+  /** Words already submitted, e.g. from a saved daily game. */
+  savedGuesses?: readonly string[];
+  /** Daily puzzle number, shown in the share text. */
+  puzzleNumber?: number;
+}
+
 /**
- * @param initialSolution Fixed solution for the first game (used for testing).
- *   When omitted, a random word is picked from the answer list.
+ * @param initialSolution Solution of the first game (the daily word, or a
+ *   fixed word for testing). When omitted, a random answer is picked.
  */
-export const useWordleGame = (initialSolution?: string) => {
-  const [state, dispatch] = useReducer(
-    gameReducer,
-    initialSolution,
-    (solution) => createGame(solution ?? pickSolution()),
+export const useWordleGame = (
+  initialSolution?: string,
+  { savedGuesses = [], puzzleNumber }: UseWordleGameOptions = {},
+) => {
+  const [state, dispatch] = useReducer(gameReducer, undefined, () =>
+    restoreGame(initialSolution ?? pickSolution(), savedGuesses),
   );
   const { solution, guesses, draft, status, notice } = state;
   const gameOver = status !== 'playing';
@@ -96,8 +104,14 @@ export const useWordleGame = (initialSolution?: string) => {
   const letterStatuses = useMemo(() => getLetterStatuses(guesses), [guesses]);
 
   const shareString = useMemo(
-    () => (gameOver ? getShareString(guesses, isWinner) : undefined),
-    [gameOver, guesses, isWinner],
+    () => (gameOver ? getShareString(guesses, isWinner, puzzleNumber) : undefined),
+    [gameOver, guesses, isWinner, puzzleNumber],
+  );
+
+  /** Submitted guesses as plain words, for saving the game. */
+  const submittedWords = useMemo(
+    () => guesses.map((row) => row.map(({ letter }) => letter).join('')),
+    [guesses],
   );
 
   const resetGame = useCallback(() => {
@@ -118,6 +132,7 @@ export const useWordleGame = (initialSolution?: string) => {
     notice: notice?.text ?? null,
     letterStatuses,
     shareString,
+    submittedWords,
     onKey,
     resetGame,
     showNotice,

@@ -131,3 +131,14 @@
   border-radius: 4px;
   border: 1px dashed #ccc;
 }
+
+.next-puzzle {
+  margin-bottom: 16px;
+  text-align: center;
+  color: #333;
+}
+
+.countdown {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
