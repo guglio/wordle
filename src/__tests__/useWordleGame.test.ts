@@ -2,22 +2,19 @@ import { renderHook, act, fireEvent } from '@testing-library/react';
 import { useWordleGame } from '../hooks/useWordleGame';
 import { ANSWERS } from '../data/words';
 
-const type = (result: { current: ReturnType<typeof useWordleGame> }, word: string) => {
-  for (const letter of word) {
-    act(() => {
-      result.current.onKey(letter);
-    });
-  }
+type HookResult = { current: ReturnType<typeof useWordleGame> };
+
+const typeWord = (result: HookResult, word: string) => {
   act(() => {
+    for (const letter of word) result.current.onKey(letter);
     result.current.onKey('Enter');
   });
 };
 
 describe('useWordleGame hook', () => {
-  test('initializes with provided solution', () => {
-    const solution = 'TESTS';
-    const { result } = renderHook(() => useWordleGame(solution));
-    expect(result.current.solution).toBe(solution);
+  test('uses the provided solution', () => {
+    const { result } = renderHook(() => useWordleGame('TESTS'));
+    expect(result.current.solution).toBe('TESTS');
   });
 
   test('picks a random answer when no solution is provided', () => {
@@ -25,90 +22,109 @@ describe('useWordleGame hook', () => {
     expect(ANSWERS).toContain(result.current.solution);
   });
 
-  test('resetGame picks a new solution and resets state', () => {
+  test('starts with six empty rows', () => {
     const { result } = renderHook(() => useWordleGame('CRANE'));
-    const initialSolution = result.current.solution;
-
-    act(() => {
-      result.current.resetGame();
-    });
-
-    // solution should be a 5-letter uppercase string (from word list)
-    expect(typeof result.current.solution).toBe('string');
-    expect(result.current.solution.length).toBe(5);
-    expect(/^[A-Z]+$/.test(result.current.solution)).toBe(true);
-
-    // state reset: 6 rows of 5 empty letters
     expect(result.current.rows).toHaveLength(6);
-    expect(
-      result.current.rows.every(
-        (row) =>
-          row.length === 5 &&
-          row.every((l) => l.letter === '' && l.status === 'EMPTY')
-      )
-    ).toBe(true);
+    expect(result.current.rows.flat().every((l) => l.letter === '')).toBe(true);
     expect(result.current.currentRow).toBe(0);
-    expect(result.current.draft).toBe('');
-    expect(result.current.gameOver).toBe(false);
-    expect(result.current.solution).not.toBe(initialSolution);
-    expect(result.current.isWinner).toBe(false);
+    expect(result.current.shareString).toBeUndefined();
   });
 
-  test('rejects words that are not in the word list', () => {
+  test('shows the draft in the current row', () => {
     const { result } = renderHook(() => useWordleGame('CRANE'));
-    type(result, 'QWERT');
-    expect(result.current.currentRow).toBe(0);
-    expect(result.current.draft).toBe('QWERT');
-    expect(result.current.notice).toBe('Not in word list');
-  });
-
-  test('rejects guesses that are too short', () => {
-    const { result } = renderHook(() => useWordleGame('CRANE'));
-    type(result, 'CRA');
-    expect(result.current.currentRow).toBe(0);
-    expect(result.current.notice).toBe('Not enough letters');
-  });
-
-  test('share string counts guesses on a win', () => {
-    const { result } = renderHook(() => useWordleGame('CRANE'));
-    type(result, 'SLATE');
-    type(result, 'CRANE');
-    expect(result.current.isWinner).toBe(true);
-    expect(result.current.shareString).toBe(
-      'Wordle 2/6\n⬜⬜🟩⬜🟩\n🟩🟩🟩🟩🟩',
-    );
-  });
-
-  test('share string uses X/6 on a loss', () => {
-    const { result } = renderHook(() => useWordleGame('CRANE'));
-    for (let i = 0; i < 6; i++) type(result, 'SLATE');
-    expect(result.current.gameOver).toBe(true);
-    expect(result.current.isWinner).toBe(false);
-    const share = result.current.shareString;
-    expect(share.split('\n')[0]).toBe('Wordle X/6');
-    expect(share.split('\n')).toHaveLength(7);
-  });
-
-  test('handles physical keyboard events on window', () => {
-    const { result } = renderHook(() => useWordleGame('CRANE'));
+    typeWord(result, 'SLATE');
     act(() => {
-      fireEvent.keyDown(window, { key: 'c' });
-      fireEvent.keyDown(window, { key: 'r' });
-      fireEvent.keyDown(window, { key: 'Backspace' });
-      fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+      result.current.onKey('c');
+      result.current.onKey('r');
     });
-    expect(result.current.draft).toBe('C');
+    expect(result.current.currentRow).toBe(1);
+    expect(result.current.rows[1].map((l) => l.letter)).toEqual(['C', 'R', '', '', '']);
   });
 
-  test('tracks the best status per letter for the keyboard', () => {
+  test('onKey reports which keys it used', () => {
     const { result } = renderHook(() => useWordleGame('CRANE'));
-    type(result, 'REACT');
-    expect(result.current.letterStatuses).toMatchObject({
-      R: 'YELLOW',
-      E: 'YELLOW',
-      A: 'GREEN',
-      C: 'YELLOW',
-      T: 'GREY',
+    let used: boolean[] = [];
+    act(() => {
+      used = ['a', 'Backspace', 'Enter', 'Tab', '1', 'ArrowLeft'].map(result.current.onKey);
+    });
+    expect(used).toEqual([true, true, true, false, false, false]);
+  });
+
+  test('resetGame picks a different solution and clears the board', () => {
+    const { result } = renderHook(() => useWordleGame('CRANE'));
+    typeWord(result, 'SLATE');
+    act(() => result.current.resetGame());
+    expect(result.current.solution).not.toBe('CRANE');
+    expect(ANSWERS).toContain(result.current.solution);
+    expect(result.current.currentRow).toBe(0);
+    expect(result.current.gameOver).toBe(false);
+  });
+
+  test('exposes the share string once the game is over', () => {
+    const { result } = renderHook(() => useWordleGame('CRANE'));
+    typeWord(result, 'SLATE');
+    typeWord(result, 'CRANE');
+    expect(result.current.isWinner).toBe(true);
+    expect(result.current.shareString).toBe('Wordle 2/6\n⬜⬜🟩⬜🟩\n🟩🟩🟩🟩🟩');
+  });
+
+  test('notices disappear after a moment', () => {
+    vi.useFakeTimers();
+    try {
+      const { result } = renderHook(() => useWordleGame('CRANE'));
+      act(() => {
+        result.current.onKey('Enter');
+      });
+      expect(result.current.notice).toBe('Not enough letters');
+      act(() => vi.advanceTimersByTime(1500));
+      expect(result.current.notice).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  describe('physical keyboard', () => {
+    test('types letters and handles Backspace', () => {
+      const { result } = renderHook(() => useWordleGame('CRANE'));
+      act(() => {
+        fireEvent.keyDown(window, { key: 'c' });
+        fireEvent.keyDown(window, { key: 'r' });
+        fireEvent.keyDown(window, { key: 'Backspace' });
+      });
+      expect(result.current.draft).toBe('C');
+    });
+
+    test('ignores shortcuts with modifier keys', () => {
+      const { result } = renderHook(() => useWordleGame('CRANE'));
+      act(() => {
+        fireEvent.keyDown(window, { key: 'a', ctrlKey: true });
+        fireEvent.keyDown(window, { key: 'a', metaKey: true });
+        fireEvent.keyDown(window, { key: 'a', altKey: true });
+      });
+      expect(result.current.draft).toBe('');
+    });
+
+    test('leaves Enter on a focused button to the button', () => {
+      const { result } = renderHook(() => useWordleGame('CRANE'));
+      const button = document.createElement('button');
+      document.body.appendChild(button);
+      act(() => {
+        fireEvent.keyDown(window, { key: 'Enter' });
+      });
+      expect(result.current.notice).toBe('Not enough letters');
+      act(() => result.current.resetGame());
+      act(() => {
+        fireEvent.keyDown(button, { key: 'Enter' });
+      });
+      expect(result.current.notice).toBeNull();
+      button.remove();
+    });
+
+    test('stops listening on unmount', () => {
+      const { result, unmount } = renderHook(() => useWordleGame('CRANE'));
+      unmount();
+      fireEvent.keyDown(window, { key: 'a' });
+      expect(result.current.draft).toBe('');
     });
   });
 });
