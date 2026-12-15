@@ -3,7 +3,8 @@ import { GuessRow } from './Components/GuessRow/GuessRow';
 import { Keyboard } from './Components/Keyboard/Keyboard';
 import { Modal } from './Components/Modal/Modal';
 import { Toast } from './Components/Toast/Toast';
-import { useWordleGame } from './hooks/useGameStatus';
+import { usePersistentState } from './hooks/usePersistentState';
+import { useWordleGame } from './hooks/useWordleGame';
 import './App.css';
 
 /**
@@ -19,25 +20,32 @@ const getDevSolution = (): string | undefined => {
   return word && /^[A-Z]{5}$/.test(word) ? word : undefined;
 };
 
-function App() {
-  const [initialSolution] = useState(getDevSolution);
+interface AppProps {
+  /** Fixed first solution; defaults to the dev `?word=` param or a random word. */
+  initialSolution?: string;
+}
+
+function App({ initialSolution = getDevSolution() }: AppProps) {
   const {
     solution,
-    guesses,
+    rows,
     currentRow,
     gameOver,
     isWinner,
     notice,
     letterStatuses,
+    shareString,
     onKey,
-    getCurrentGuess,
     resetGame,
-    getShareString,
+    showNotice,
   } = useWordleGame(initialSolution);
 
+  const [highContrast, setHighContrast] = usePersistentState(
+    'wordle.highContrast',
+    false,
+  );
   const [modalDismissed, setModalDismissed] = useState(false);
   const showModal = gameOver && !modalDismissed;
-  const shareString = gameOver ? getShareString() : undefined;
 
   const handleReset = () => {
     resetGame();
@@ -45,29 +53,37 @@ function App() {
   };
 
   const handleCopyShare = async () => {
-    if (shareString) {
-      try {
-        await navigator.clipboard.writeText(shareString);
-        alert('Copied to clipboard!');
-      } catch (err) {
-        console.error('Failed to copy: ', err);
-        alert('Failed to copy text');
-      }
+    if (!shareString) return;
+    try {
+      await navigator.clipboard.writeText(shareString);
+      showNotice('Copied to clipboard');
+    } catch (err) {
+      console.error('Failed to copy: ', err);
+      showNotice('Could not copy results');
     }
   };
 
   return (
-    <div className='app'>
-      <header>
+    <div className={highContrast ? 'app high-contrast' : 'app'}>
+      <header className='app-header'>
         <h1>Wordle</h1>
+        <label className='setting'>
+          <input
+            type='checkbox'
+            checked={highContrast}
+            onChange={(e) => setHighContrast(e.target.checked)}
+          />
+          Colour-blind mode
+        </label>
       </header>
       <main>
         <div className='board'>
-          {guesses.map((row, idx) => (
+          {rows.map((letters, idx) => (
             <GuessRow
               key={idx}
-              letters={idx === currentRow && !gameOver ? getCurrentGuess() : row.letters}
-              invalid={idx === currentRow && notice !== null}
+              rowNumber={idx + 1}
+              letters={letters}
+              invalid={idx === currentRow && notice !== null && !gameOver}
             />
           ))}
         </div>

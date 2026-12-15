@@ -1,3 +1,4 @@
+import type { LetterStatus } from '../../game/types';
 import './keyboard.css';
 
 const ROWS = [

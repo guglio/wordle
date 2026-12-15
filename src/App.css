@@ -1,11 +1,26 @@
 .app {
   display: flex;
-  justify-content: center;
   flex-direction: column;
+  padding-bottom: 1rem;
 }
 
-.guesses {
-  padding: 4rem 0;
+.app-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.app-header h1 {
+  margin-bottom: 0.25rem;
+}
+
+.setting {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  cursor: pointer;
 }
 
 .game-over-actions {

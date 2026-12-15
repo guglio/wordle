@@ -1,6 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Modal } from '../Components/Modal/Modal';
-import { vi } from 'vitest';
 
 describe('Modal component', () => {
   const onClose = vi.fn();
@@ -32,18 +31,37 @@ describe('Modal component', () => {
 
   test('close button calls onClose (once)', () => {
     render(<Modal isWinner={true} solution='TEST' onClose={onClose} onReset={onReset} />);
-    const closeBtn = screen.getByText('×');
+    const closeBtn = screen.getByRole('button', { name: 'Close' });
     fireEvent.click(closeBtn);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  test('reset button calls onReset (internal stopPropagation handled by Modal)', () => {
+  test('reset button does not also call onClose', () => {
     render(<Modal isWinner={true} solution='TEST' onClose={onClose} onReset={onReset} />);
-    const resetBtn = screen.getByRole('button', { name: /play again/i });
-    fireEvent.click(resetBtn);
-    expect(onReset).toHaveBeenCalledTimes(1);
-    // Note: Modal internally calls e.stopPropagation() before calling onReset()
-    // We verify onReset is called, which confirms the handler worked
+    fireEvent.click(screen.getByRole('button', { name: /play again/i }));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  test('is an accessible dialog with focus on Play Again', () => {
+    render(<Modal isWinner={true} solution='TEST' onClose={onClose} onReset={onReset} />);
+    expect(screen.getByRole('dialog', { name: /congratulations/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /play again/i })).toHaveFocus();
+  });
+
+  test('Escape calls onClose', () => {
+    render(<Modal isWinner={true} solution='TEST' onClose={onClose} onReset={onReset} />);
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('Tab wraps focus inside the dialog', () => {
+    render(<Modal isWinner={true} solution='TEST' onClose={onClose} onReset={onReset} />);
+    const close = screen.getByRole('button', { name: 'Close' });
+    const reset = screen.getByRole('button', { name: /play again/i });
+    fireEvent.keyDown(reset, { key: 'Tab' });
+    expect(close).toHaveFocus();
+    fireEvent.keyDown(close, { key: 'Tab', shiftKey: true });
+    expect(reset).toHaveFocus();
   });
 
   test('clicking backdrop calls onClose', () => {
