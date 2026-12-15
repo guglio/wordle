@@ -59,14 +59,31 @@ jobs:
           name: dist
           path: dist
 
-      - name: Upload to FTP
-        # Pinned to a commit (releases/v2) because this third-party action
-        # receives the FTP credentials.
-        uses: sebastianpopp/ftp-action@ca3f8d253d20ddd6aa658f8cb27fc847fd610882
-        with:
-          host: ${{ secrets.FTP_SERVER }}
-          user: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          localDir: 'dist'
-          remoteDir: '/wordle.guglielmo-turco.com/public_html'
-          options: '--delete'
+      - name: Install lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      # `mirror` decides what to upload from file size and date. index.html
+      # is the same size on every build (only the asset hashes inside change)
+      # and the server's copy can look newer than ours, so mirror skipped it
+      # while --delete removed the old assets it pointed to: the site broke.
+      # lftp is called directly so index.html can always be uploaded.
+      - name: Upload over FTP
+        env:
+          FTP_HOST: ${{ secrets.FTP_SERVER }}
+          FTP_USER: ${{ secrets.FTP_USERNAME }}
+          LFTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          REMOTE_DIR: /wordle.guglielmo-turco.com/public_html
+        run: |
+          lftp -u "$FTP_USER" --env-password "$FTP_HOST" <<EOF
+          set cmd:fail-exit yes
+          set net:max-retries 3
+          # Same TLS behaviour as the previous action: use TLS when the
+          # server offers it, without verifying the certificate.
+          set ssl:verify-certificate false
+          # 1. Add the new hashed assets before anything references them.
+          mirror --reverse --verbose --no-perms dist/assets $REMOTE_DIR/assets
+          # 2. Sync the rest and remove files that are no longer built.
+          mirror --reverse --delete --verbose --no-perms dist $REMOTE_DIR
+          # 3. Always replace the entry page, whatever its size or date.
+          put -O $REMOTE_DIR dist/index.html
+          EOF
