@@ -1,0 +1,25 @@
+# Cache rules for the static build (copied to dist/ by Vite).
+#
+# - index.html is tiny and names the current build's assets, so browsers and
+#   proxies must check for a new copy on every visit; otherwise a deploy
+#   isn't seen until the cache expires (the host default was 180 days).
+# - Files in assets/ have a content hash in their name, so a changed file
+#   always gets a new URL: they can be cached for a year and never rechecked.
+
+<IfModule mod_headers.c>
+  <FilesMatch "\.html$">
+    Header set Cache-Control "no-cache"
+    Header unset Expires
+  </FilesMatch>
+
+  # Vite's hashed build output, e.g. assets/index-DtE3hYzX.css
+  <FilesMatch "-[A-Za-z0-9_-]{8}\.(js|css)$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+</IfModule>
+
+<IfModule mod_expires.c>
+  # Stop host-level ExpiresDefault from re-adding a long expiry to the page.
+  ExpiresActive On
+  ExpiresByType text/html "access plus 0 seconds"
+</IfModule>
