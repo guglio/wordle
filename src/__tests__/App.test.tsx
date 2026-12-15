@@ -19,7 +19,9 @@ describe('App', () => {
       guesses: Array(6).fill(emptyRowObject),
       currentRow: 0,
       gameOver: false,
-      getInputProps: vi.fn().mockReturnValue({}),
+      notice: null,
+      letterStatuses: {},
+      onKey: vi.fn(),
       getCurrentGuess: vi.fn().mockReturnValue(emptyRowLetters),
       isWinner: false,
       resetGame: vi.fn(),
@@ -70,7 +72,9 @@ describe('App', () => {
       guesses,
       currentRow: 1, // after winning, we stay on the same row (the winning row)
       gameOver: true,
-      getInputProps: vi.fn().mockReturnValue({}),
+      notice: null,
+      letterStatuses: {},
+      onKey: vi.fn(),
       getCurrentGuess: vi.fn().mockReturnValue(emptyRowLetters), // current row (index 1) is empty
       isWinner: true,
       resetGame: vi.fn(),

@@ -1,3 +1,4 @@
+import { useEffect, useRef, type KeyboardEvent } from 'react';
 import './modal.css';
 
 interface ModalProps {
@@ -11,19 +12,55 @@ interface ModalProps {
 
 export const Modal = ({ isWinner, solution, onClose, onReset, shareString, onCopyShare }: ModalProps) => {
   const message = isWinner ? '🎉 You win!' : `😢 Word was ${solution}`;
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // Move focus into the dialog when it opens.
+  useEffect(() => {
+    contentRef.current?.querySelector<HTMLButtonElement>('.btn-reset')?.focus();
+  }, []);
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'Escape') {
+      e.stopPropagation();
+      onClose();
+      return;
+    }
+    // Keep Tab focus inside the dialog.
+    if (e.key === 'Tab' && contentRef.current) {
+      const focusable = Array.from(
+        contentRef.current.querySelectorAll<HTMLElement>('button'),
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+  };
 
   return (
-    <div className='wordle-modal' onClick={(e) => {
+    <div className='wordle-modal' onKeyDown={handleKeyDown} onClick={(e) => {
       if (e.target === e.currentTarget) {
         onClose();
       }
     }}>
-      <div className='modal-content'>
+      <div
+        className='modal-content'
+        ref={contentRef}
+        role='dialog'
+        aria-modal='true'
+        aria-labelledby='modal-title'
+      >
         <div className='modal-header'>
-          <h2 className='modal-title'>
+          <h2 className='modal-title' id='modal-title'>
             {isWinner ? 'Congratulations!' : 'Game Over'}
           </h2>
-          <button className='modal-close' onClick={onClose}>
+          <button className='modal-close' onClick={onClose} aria-label='Close'>
             ×
           </button>
         </div>
@@ -49,7 +86,6 @@ export const Modal = ({ isWinner, solution, onClose, onReset, shareString, onCop
               onClick={(e) => {
                 e.stopPropagation();
                 onReset();
-                onClose();
               }}
             >
               Play Again
