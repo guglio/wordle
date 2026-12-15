@@ -6,29 +6,29 @@ A simple Wordle clone built with **React**, **TypeScript**, and **Vite**.
 
 ## Features
 
-- Hidden input technique to keep keyboard focus without showing a caret.
-- Real‑time letter validation with green/yellow/grey feedback.
-- Random word selection from a built‑in word list.
-- Responsive layout that works on desktop and mobile.
-- Game status modal with title, close (×) button, and "Play Again" reset button.
-- Share result feature: generate a shareable string with emoji grid and copy to clipboard (like the original Wordle).
-- Easy to extend (custom word lists, animations, statistics, etc.).
+- Random solution from a curated list of common words; guesses are checked
+  against a ~12.6k-word dictionary ("Not in word list").
+- Green/yellow/grey feedback with correct handling of duplicate letters.
+- Physical keyboard and an on-screen keyboard that colours used letters,
+  so the game works on phones and tablets.
+- Result dialog with the answer, a shareable emoji grid (copied to the
+  clipboard) and "Play Again"; after closing it, "See result" / "New game"
+  stay available under the board.
+- Accessible: labelled tiles and rows, keyboard-navigable dialog (Escape,
+  focus trap), a persisted colour-blind mode and reduced-motion support.
 
 ## Getting Started
 
 ### Prerequisites
 
-- Node.js (>=18) and npm (or yarn/pnpm).
+- Node.js 22.12 or newer, and npm.
 
 ### Installation
 
 ```bash
-# Clone the repository (if you haven't already)
 git clone https://github.com/guglio/wordle.git
 cd wordle
-
-# Install dependencies
-npm install
+npm ci
 ```
 
 ### Development
@@ -39,63 +39,65 @@ npm run dev
 
 The app will be available at `http://localhost:5173`.
 
-### Build for Production
+To test with a known answer, add `?word=` to the URL, e.g.
+`http://localhost:5173/?word=crane`. This only works in development; production
+builds always pick a random word.
 
-```bash
-npm run build
-```
+### Scripts
 
-The optimized output will be in the `dist/` folder.
-
-### Preview Production Build
-
-```bash
-npm run preview
-```
-
-### Testing
-
-Run the test suite with Vitest:
-
-```bash
-# Run tests once
-npm test
-
-# Watch mode (useful during development)
-npm run test:watch
-```
+| Command              | What it does                                   |
+| -------------------- | ---------------------------------------------- |
+| `npm run dev`        | Start the dev server                           |
+| `npm run build`      | Type-check (app + tests) and build to `dist/`  |
+| `npm run preview`    | Serve the production build locally             |
+| `npm run typecheck`  | Type-check only                                |
+| `npm run lint`       | Run ESLint                                     |
+| `npm test`           | Run the test suite once                        |
+| `npm run test:watch` | Run tests in watch mode                        |
 
 ## Project Structure
 
 ```
 src/
- ├─ components/      # Reusable UI components (GuessRow, LetterTile, etc.)
- ├─ hooks/           # Custom React hooks (useWordleGame, useGameStatus)
- ├─ types/           # TypeScript type definitions
- ├─ App.tsx          # Root component
- ├─ main.tsx         # Entry point
- └─ styles/          # CSS / SCSS files
+ ├─ Components/     # GuessRow, Keyboard, Modal, Toast (each with its CSS)
+ ├─ data/           # Answer list and allowed-guess dictionary
+ ├─ game/           # Pure game logic: scoring, reducer, types
+ ├─ hooks/          # useWordleGame, usePersistentState
+ ├─ __tests__/      # Vitest + Testing Library tests
+ ├─ App.tsx         # Root component
+ └─ main.tsx        # Entry point
 ```
 
 ## How It Works
 
-1. A single hidden `<input>` captures all keyboard events.
-2. React state stores:
-   - `guesses`: submitted rows (each row = array of letter objects).
-   - `currentRow` / `currentCol`: position of the active tile.
-   - `draft`: the string being typed for the current row.
-   - `solution`: the secret word.
-3. On each keystroke we update `draft` (or submit on **Enter**).
-4. When submitted, we compute letter statuses (green/yellow/grey) using the classic two‑pass algorithm and push the result to `guesses`.
-5. After submission we reset `draft`, move to the next row, and refocus the hidden input.
-6. The UI simply maps over `guesses` (or the draft for the active row) and renders tiles with appropriate background colors.
-7. When the game is won or lost, the `useGameStatus` hook opens a modal that displays a title (Congratulations! / Game Over), a close button (×), and a "Play Again" button to reset the game.
-8. The hook also provides a `getShareString` function that generates a shareable emoji grid (like the original Wordle) which can be copied to clipboard via the Share button in the modal.
+1. `src/game/reducer.ts` holds the game state: the solution, submitted
+   guesses, the current draft and whether the game is won or lost. It is a
+   plain reducer, so it can be tested without React.
+2. `useWordleGame` wires the reducer to React. It listens for `keydown` on
+   `window` and exposes `onKey`, which the on-screen keyboard also uses.
+3. On **Enter** the draft is checked (length, dictionary) and scored with the
+   classic two-pass algorithm in `src/game/logic.ts`: exact matches first,
+   then misplaced letters, each solution letter used at most once.
+4. The UI renders six rows derived from the submitted guesses and the draft,
+   and colours the keyboard with the best status seen for each letter.
+5. When the game ends, a dialog shows the result and the share text.
 
+## CI/CD
+
+GitHub Actions lints, tests and builds every push and pull request to
+`main`. Pushes to `main` then deploy `dist/` over FTP from a separate
+`deploy` job that runs in the `production` environment.
+
+## Credits
+
+The allowed-guess dictionary comes from the
+[`word-list`](https://github.com/sindresorhus/word-list) package
+(MIT, © Sindre Sorhus).
 
 ## Contributing
 
-Feel free to open issues or submit pull requests. Please follow the existing code style and add tests for new logic.
+Feel free to open issues or submit pull requests. Please follow the existing
+code style and add tests for new logic.
 
 ## License
 
