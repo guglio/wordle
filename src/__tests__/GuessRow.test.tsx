@@ -10,7 +10,7 @@ describe('GuessRow component', () => {
       { letter: '', status: 'EMPTY' as const },
       { letter: 'D', status: 'CORRECT' as const },
     ];
-    const { container } = render(<GuessRow letters={letters} />);
+    const { container } = render(<GuessRow letters={letters} rowNumber={1} />);
     const spans = Array.from(container.querySelectorAll('span.letter'));
     expect(spans).toHaveLength(5);
     expect(spans[0].textContent).toBe('A');

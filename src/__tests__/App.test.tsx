@@ -1,9 +1,9 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import App from '../App';
-import { useWordleGame } from '../hooks/useGameStatus';
+import { useWordleGame } from '../hooks/useWordleGame';
 
 // Mock the hook using Vitest's vi
-vi.mock('../hooks/useGameStatus');
+vi.mock('../hooks/useWordleGame');
 
 describe('App', () => {
   beforeEach(() => {
@@ -13,19 +13,18 @@ describe('App', () => {
   test('renders initial state without modal', () => {
     const emptyLetter = { letter: '', status: 'EMPTY' };
     const emptyRowLetters = Array(5).fill(emptyLetter);
-    const emptyRowObject = { letters: emptyRowLetters };
     useWordleGame.mockReturnValue({
       solution: 'CRANE',
-      guesses: Array(6).fill(emptyRowObject),
+      rows: Array(6).fill(emptyRowLetters),
       currentRow: 0,
       gameOver: false,
       notice: null,
       letterStatuses: {},
       onKey: vi.fn(),
-      getCurrentGuess: vi.fn().mockReturnValue(emptyRowLetters),
       isWinner: false,
       resetGame: vi.fn(),
-      getShareString: vi.fn().mockReturnValue(''),
+      showNotice: vi.fn(),
+      shareString: undefined,
     });
 
     const { container } = render(<App />);
@@ -57,7 +56,6 @@ describe('App', () => {
   test('shows modal when game is over', async () => {
     const emptyLetter = { letter: '', status: 'EMPTY' };
     const emptyRowLetters = Array(5).fill(emptyLetter);
-    const emptyRowObject = { letters: emptyRowLetters };
     const winningRowLetters = [
       { letter: 'C', status: 'GREEN' },
       { letter: 'R', status: 'GREEN' },
@@ -65,20 +63,19 @@ describe('App', () => {
       { letter: 'N', status: 'GREEN' },
       { letter: 'E', status: 'GREEN' },
     ];
-    const winningRowObject = { letters: winningRowLetters };
-    const guesses = [winningRowObject, ...Array(5).fill(emptyRowObject)];
+    const rows = [winningRowLetters, ...Array(5).fill(emptyRowLetters)];
     useWordleGame.mockReturnValue({
       solution: 'CRANE',
-      guesses,
-      currentRow: 1, // after winning, we stay on the same row (the winning row)
+      rows,
+      currentRow: 1,
       gameOver: true,
       notice: null,
       letterStatuses: {},
       onKey: vi.fn(),
-      getCurrentGuess: vi.fn().mockReturnValue(emptyRowLetters), // current row (index 1) is empty
       isWinner: true,
       resetGame: vi.fn(),
-      getShareString: vi.fn().mockReturnValue('Test share string'),
+      showNotice: vi.fn(),
+      shareString: 'Test share string',
     });
 
     const { container } = render(<App />);

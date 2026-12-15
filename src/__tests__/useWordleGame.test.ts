@@ -1,5 +1,5 @@
 import { renderHook, act, fireEvent } from '@testing-library/react';
-import { useWordleGame } from '../hooks/useGameStatus';
+import { useWordleGame } from '../hooks/useWordleGame';
 import { ANSWERS } from '../data/words';
 
 const type = (result: { current: ReturnType<typeof useWordleGame> }, word: string) => {
@@ -38,17 +38,16 @@ describe('useWordleGame hook', () => {
     expect(result.current.solution.length).toBe(5);
     expect(/^[A-Z]+$/.test(result.current.solution)).toBe(true);
 
-    // state reset: guesses array of 6 rows, each row letters array of 5 empty letters
-    expect(result.current.guesses).toHaveLength(6);
+    // state reset: 6 rows of 5 empty letters
+    expect(result.current.rows).toHaveLength(6);
     expect(
-      result.current.guesses.every(
-        (g) =>
-          g.letters.length === 5 &&
-          g.letters.every((l) => l.letter === '' && l.status === 'EMPTY')
+      result.current.rows.every(
+        (row) =>
+          row.length === 5 &&
+          row.every((l) => l.letter === '' && l.status === 'EMPTY')
       )
     ).toBe(true);
     expect(result.current.currentRow).toBe(0);
-    expect(result.current.currentCol).toBe(0);
     expect(result.current.draft).toBe('');
     expect(result.current.gameOver).toBe(false);
     expect(result.current.solution).not.toBe(initialSolution);
@@ -75,7 +74,7 @@ describe('useWordleGame hook', () => {
     type(result, 'SLATE');
     type(result, 'CRANE');
     expect(result.current.isWinner).toBe(true);
-    expect(result.current.getShareString()).toBe(
+    expect(result.current.shareString).toBe(
       'Wordle 2/6\n⬜⬜🟩⬜🟩\n🟩🟩🟩🟩🟩',
     );
   });
@@ -85,7 +84,7 @@ describe('useWordleGame hook', () => {
     for (let i = 0; i < 6; i++) type(result, 'SLATE');
     expect(result.current.gameOver).toBe(true);
     expect(result.current.isWinner).toBe(false);
-    const share = result.current.getShareString();
+    const share = result.current.shareString;
     expect(share.split('\n')[0]).toBe('Wordle X/6');
     expect(share.split('\n')).toHaveLength(7);
   });
