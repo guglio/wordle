@@ -66,10 +66,16 @@ const SHARE_EMOJI: Record<LetterStatus, string> = {
   EMPTY: '⬜',
 };
 
-export const getShareString = (guesses: BoardRow[], isWinner: boolean) => {
+/** Share text; daily games include the puzzle number ("Wordle #12 3/6"). */
+export const getShareString = (
+  guesses: BoardRow[],
+  isWinner: boolean,
+  puzzleNumber?: number,
+) => {
   const rows = guesses.map((row) =>
     row.map(({ status }) => SHARE_EMOJI[status]).join(''),
   );
   const score = isWinner ? String(guesses.length) : 'X';
-  return [`Wordle ${score}/${MAX_GUESSES}`, ...rows].join('\n');
+  const title = puzzleNumber === undefined ? 'Wordle' : `Wordle #${puzzleNumber}`;
+  return [`${title} ${score}/${MAX_GUESSES}`, ...rows].join('\n');
 };

@@ -1,4 +1,10 @@
-import { createGame, gameReducer, type GameAction, type GameState } from '../game/reducer';
+import {
+  createGame,
+  gameReducer,
+  restoreGame,
+  type GameAction,
+  type GameState,
+} from '../game/reducer';
 
 const run = (state: GameState, ...actions: GameAction[]) =>
   actions.reduce(gameReducer, state);
@@ -92,5 +98,29 @@ describe('gameReducer', () => {
     expect(gameReducer(played, { type: 'RESET', solution: 'TRACE' })).toEqual(
       createGame('TRACE'),
     );
+  });
+});
+
+describe('restoreGame', () => {
+  test('replays saved words in order', () => {
+    const state = restoreGame('CRANE', ['SLATE', 'TRACE']);
+    expect(state.guesses.map((row) => row.map((l) => l.letter).join(''))).toEqual([
+      'SLATE',
+      'TRACE',
+    ]);
+    expect(state.status).toBe('playing');
+    expect(state.draft).toBe('');
+  });
+
+  test('restores a finished game', () => {
+    expect(restoreGame('CRANE', ['SLATE', 'CRANE']).status).toBe('won');
+    expect(restoreGame('CRANE', Array(6).fill('SLATE')).status).toBe('lost');
+  });
+
+  test('skips invalid words and anything after the game ended', () => {
+    const state = restoreGame('CRANE', ['QWERT', 'crane', 'SLATE']);
+    expect(state.guesses).toHaveLength(1);
+    expect(state.status).toBe('won');
+    expect(state.notice).toBeNull();
   });
 });

@@ -50,6 +50,11 @@ describe('getShareString', () => {
     );
   });
 
+  test('includes the puzzle number for daily games', () => {
+    const guesses = [scoreGuess('CRANE', 'CRANE')];
+    expect(getShareString(guesses, true, 12)).toBe('Wordle #12 1/6\n🟩🟩🟩🟩🟩');
+  });
+
   test('shows X on a loss', () => {
     const guesses = Array(6).fill(scoreGuess('SLOTH', 'CRANE'));
     const lines = getShareString(guesses, false).split('\n');

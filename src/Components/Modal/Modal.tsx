@@ -1,4 +1,5 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
+import { Countdown } from '../Countdown/Countdown';
 import './modal.css';
 
 interface ModalProps {
@@ -6,11 +7,24 @@ interface ModalProps {
   solution: string;
   onClose: () => void;
   onReset: () => void;
+  /** Label of the reset button, e.g. "Play Again" or "Practice". */
+  resetLabel?: string;
   shareString?: string;
   onCopyShare?: () => void;
+  /** When set (daily game), shows a countdown to the next puzzle. */
+  nextPuzzleAt?: Date;
 }
 
-export const Modal = ({ isWinner, solution, onClose, onReset, shareString, onCopyShare }: ModalProps) => {
+export const Modal = ({
+  isWinner,
+  solution,
+  onClose,
+  onReset,
+  resetLabel = 'Play Again',
+  shareString,
+  onCopyShare,
+  nextPuzzleAt,
+}: ModalProps) => {
   const message = isWinner ? '🎉 You win!' : `😢 Word was ${solution}`;
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -69,6 +83,11 @@ export const Modal = ({ isWinner, solution, onClose, onReset, shareString, onCop
           {shareString && (
             <div className='share-preview'>{shareString}</div>
           )}
+          {nextPuzzleAt && (
+            <p className='next-puzzle'>
+              Next word in <Countdown to={nextPuzzleAt} />
+            </p>
+          )}
           <div className='modal-actions'>
             {shareString && (
               <button
@@ -88,7 +107,7 @@ export const Modal = ({ isWinner, solution, onClose, onReset, shareString, onCop
                 onReset();
               }}
             >
-              Play Again
+              {resetLabel}
             </button>
           </div>
         </div>
