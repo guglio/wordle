@@ -1,94 +1,119 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import App from '../App';
-import { useWordleGame } from '../hooks/useWordleGame';
 
-// Mock the hook using Vitest's vi
-vi.mock('../hooks/useWordleGame');
+const typeWord = (word: string) => {
+  act(() => {
+    for (const key of word) fireEvent.keyDown(window, { key });
+    fireEvent.keyDown(window, { key: 'Enter' });
+  });
+};
+
+const row = (n: number) => screen.getByRole('group', { name: `Guess ${n}` });
+const rowLetters = (n: number) =>
+  within(row(n)).getAllByRole('img').map((tile) => tile.textContent);
 
 describe('App', () => {
-  beforeEach(() => {
-    useWordleGame.mockReset();
+  beforeEach(() => localStorage.clear());
+
+  test('renders an empty board and keyboard without a modal', () => {
+    render(<App initialSolution='CRANE' />);
+    expect(screen.getByRole('heading', { name: /wordle/i })).toBeInTheDocument();
+    for (let n = 1; n <= 6; n++) {
+      expect(rowLetters(n)).toEqual(['', '', '', '', '']);
+    }
+    expect(screen.getByRole('group', { name: 'Keyboard' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  test('renders initial state without modal', () => {
-    const emptyLetter = { letter: '', status: 'EMPTY' };
-    const emptyRowLetters = Array(5).fill(emptyLetter);
-    useWordleGame.mockReturnValue({
-      solution: 'CRANE',
-      rows: Array(6).fill(emptyRowLetters),
-      currentRow: 0,
-      gameOver: false,
-      notice: null,
-      letterStatuses: {},
-      onKey: vi.fn(),
-      isWinner: false,
-      resetGame: vi.fn(),
-      showNotice: vi.fn(),
-      shareString: undefined,
-    });
-
-    const { container } = render(<App />);
-
-    // Check header
-    expect(
-      screen.getByRole('heading', { name: /wordle/i }),
-    ).toBeInTheDocument();
-
-    // Check that there are 6 guess rows
-    const guessRows = Array.from(container.querySelectorAll('.guess'));
-    expect(guessRows).toHaveLength(6);
-
-    // Check that each guess row has 5 letter tiles
-    guessRows.forEach((guessRow) => {
-      const letterTiles = Array.from(guessRow.querySelectorAll('.letter'));
-      expect(letterTiles).toHaveLength(5);
-      // Check that each letter tile is empty
-      letterTiles.forEach((letterTile) => {
-        expect(letterTile).toHaveTextContent('');
-        expect(letterTile).toHaveClass('empty');
-      });
-    });
-
-    // Check that modal is not present
-    expect(container.querySelector('.wordle-modal')).toBeNull();
+  test('typing with the on-screen keyboard fills the current row', () => {
+    render(<App initialSolution='CRANE' />);
+    const keyboard = screen.getByRole('group', { name: 'Keyboard' });
+    for (const key of ['C', 'R', 'A']) {
+      fireEvent.click(within(keyboard).getByRole('button', { name: key }));
+    }
+    fireEvent.click(within(keyboard).getByRole('button', { name: 'Backspace' }));
+    expect(rowLetters(1)).toEqual(['C', 'R', '', '', '']);
   });
 
-  test('shows modal when game is over', async () => {
-    const emptyLetter = { letter: '', status: 'EMPTY' };
-    const emptyRowLetters = Array(5).fill(emptyLetter);
-    const winningRowLetters = [
-      { letter: 'C', status: 'GREEN' },
-      { letter: 'R', status: 'GREEN' },
-      { letter: 'A', status: 'GREEN' },
-      { letter: 'N', status: 'GREEN' },
-      { letter: 'E', status: 'GREEN' },
-    ];
-    const rows = [winningRowLetters, ...Array(5).fill(emptyRowLetters)];
-    useWordleGame.mockReturnValue({
-      solution: 'CRANE',
-      rows,
-      currentRow: 1,
-      gameOver: true,
-      notice: null,
-      letterStatuses: {},
-      onKey: vi.fn(),
-      isWinner: true,
-      resetGame: vi.fn(),
-      showNotice: vi.fn(),
-      shareString: 'Test share string',
+  test('colours tiles and keys after a guess', () => {
+    render(<App initialSolution='CRANE' />);
+    typeWord('SLATE');
+    expect(screen.getByRole('img', { name: 'A, correct' })).toBeInTheDocument();
+    const keyboard = screen.getByRole('group', { name: 'Keyboard' });
+    expect(within(keyboard).getByRole('button', { name: 'A' })).toHaveClass('green');
+    expect(within(keyboard).getByRole('button', { name: 'S' })).toHaveClass('grey');
+    expect(within(keyboard).getByRole('button', { name: 'Q' })).toHaveClass('unused');
+  });
+
+  test('rejects an unknown word with a message', () => {
+    render(<App initialSolution='CRANE' />);
+    typeWord('QWERT');
+    expect(screen.getByRole('status')).toHaveTextContent('Not in word list');
+    expect(row(1)).toHaveClass('invalid');
+    expect(rowLetters(2)).toEqual(['', '', '', '', '']);
+  });
+
+  test('winning opens the result dialog with the share text', () => {
+    render(<App initialSolution='CRANE' />);
+    typeWord('SLATE');
+    typeWord('CRANE');
+    const dialog = screen.getByRole('dialog', { name: /congratulations/i });
+    expect(dialog).toHaveTextContent('Wordle 2/6');
+  });
+
+  test('losing reveals the word', () => {
+    render(<App initialSolution='CRANE' />);
+    for (let i = 0; i < 6; i++) typeWord('SLATE');
+    const dialog = screen.getByRole('dialog', { name: /game over/i });
+    expect(dialog).toHaveTextContent('Word was CRANE');
+    expect(dialog).toHaveTextContent('Wordle X/6');
+  });
+
+  test('the result stays reachable after closing the dialog', () => {
+    render(<App initialSolution='CRANE' />);
+    typeWord('CRANE');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'See result' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New game' }));
+    expect(rowLetters(1)).toEqual(['', '', '', '', '']);
+  });
+
+  test('Play Again starts a new game and the next result still shows', () => {
+    render(<App initialSolution='CRANE' />);
+    typeWord('CRANE');
+    fireEvent.click(screen.getByRole('button', { name: /play again/i }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(rowLetters(1)).toEqual(['', '', '', '', '']);
+
+    for (let i = 0; i < 6; i++) typeWord('XYLEM');
+    // XYLEM is never an answer, so the second game is lost.
+    expect(screen.getByRole('dialog', { name: /game over/i })).toBeInTheDocument();
+  });
+
+  test('Share copies the result and confirms with a message', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(<App initialSolution='CRANE' />);
+    typeWord('CRANE');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Share' }));
     });
+    expect(writeText).toHaveBeenCalledWith('Wordle 1/6\n🟩🟩🟩🟩🟩');
+    expect(screen.getByRole('status')).toHaveTextContent('Copied to clipboard');
+  });
 
-    const { container } = render(<App />);
+  test('colour-blind mode is toggled and remembered', () => {
+    const { container, unmount } = render(<App initialSolution='CRANE' />);
+    fireEvent.click(screen.getByRole('checkbox', { name: /colour-blind/i }));
+    expect(container.firstChild).toHaveClass('high-contrast');
+    unmount();
 
-    // Wait for modal to appear
-    await waitFor(() => {
-      expect(container.querySelector('.wordle-modal')).not.toBeNull();
-    });
-
-    // Check that the modal contains the winner message
-    const modal = container.querySelector('.wordle-modal');
-    expect(modal).toBeInTheDocument();
-    expect(modal).toHaveTextContent(/congratulations/i);
-    expect(modal).toHaveTextContent(/Test share string/i);
+    const second = render(<App initialSolution='CRANE' />);
+    expect(second.container.firstChild).toHaveClass('high-contrast');
   });
 });
